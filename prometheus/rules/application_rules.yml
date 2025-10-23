@@ -1,0 +1,54 @@
+groups:
+  - name: application.rules
+    interval: 30s
+    rules:
+      - record: job:http_requests:rate5m
+        expr: rate(http_requests_total[5m])
+        
+      - record: job:http_request_duration_seconds:quantile
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m]))
+        
+      - record: job:http_errors:rate5m
+        expr: rate(http_requests_total{status=~"5.."}[5m])
+        
+  - name: application.alerts
+    rules:
+      - alert: ApplicationHighErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) / rate(http_requests_total[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          team: application
+        annotations:
+          summary: "High error rate in {{ $labels.job }}"
+          description: "Error rate is {{ $value }}% for application {{ $labels.job }}"
+          
+      - alert: ApplicationHighLatency
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+          team: application
+        annotations:
+          summary: "High latency in {{ $labels.job }}"
+          description: "95th percentile latency is {{ $value }}s for application {{ $labels.job }}"
+          
+      - alert: ApplicationDown
+        expr: up{job=~".*"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: application
+        annotations:
+          summary: "Application {{ $labels.job }} is down"
+          description: "Application {{ $labels.job }} has been down for more than 1 minute"
+          
+      - alert: ApplicationHighMemoryUsage
+        expr: process_resident_memory_bytes / 1024 / 1024 > 1024
+        for: 5m
+        labels:
+          severity: warning
+          team: application
+        annotations:
+          summary: "High memory usage in {{ $labels.job }}"
+          description: "Application {{ $labels.job }} is using {{ $value }}MB of memory"

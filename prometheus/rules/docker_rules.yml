@@ -1,0 +1,53 @@
+groups:
+  - name: docker.rules
+    interval: 30s
+    rules:
+      - record: container_memory_usage_percentage
+        expr: (container_memory_usage_bytes / container_spec_memory_limit_bytes) * 100
+        
+      - record: container_cpu_usage_percentage
+        expr: (rate(container_cpu_usage_seconds_total[5m]) / container_spec_cpu_quota) * 100 * 100000000
+        
+      - record: container_network_usage_bytes
+        expr: rate(container_network_receive_bytes_total[5m]) + rate(container_network_transmit_bytes_total[5m])
+        
+  - name: docker.alerts
+    rules:
+      - alert: DockerContainerDown
+        expr: time() - container_last_seen > 60
+        for: 2m
+        labels:
+          severity: critical
+          team: infrastructure
+        annotations:
+          summary: "Docker container {{ $labels.name }} is down"
+          description: "Container {{ $labels.name }} has not been seen for more than 2 minutes"
+          
+      - alert: DockerContainerHighMemory
+        expr: (container_memory_usage_bytes / container_spec_memory_limit_bytes) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "Container {{ $labels.name }} high memory usage"
+          description: "Container {{ $labels.name }} is using {{ $value }}% of its memory limit"
+          
+      - alert: DockerContainerHighCPU
+        expr: (rate(container_cpu_usage_seconds_total[5m]) / container_spec_cpu_quota) * 100 * 100000000 > 90
+        for: 5m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "Container {{ $labels.name }} high CPU usage"
+          description: "Container {{ $labels.name }} is using {{ $value }}% of its CPU limit"
+          
+      - alert: DockerContainerFrequentRestarts
+        expr: increases(container_start_time_seconds[1h]) > 5
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "Container {{ $labels.name }} frequently restarting"
+          description: "Container {{ $labels.name }} has restarted more than 5 times in the last hour"

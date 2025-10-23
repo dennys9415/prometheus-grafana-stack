@@ -1,0 +1,77 @@
+name: Security Scan
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+#  schedule:
+#    - cron: '0 2 * * 1'  # Weekly on Monday at 2 AM
+
+jobs:
+  security-scan:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+      
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: 'fs'
+        scan-ref: '.'
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+        
+    - name: Upload Trivy scan results to GitHub Security tab
+      uses: github/codeql-action/upload-sarif@v2
+      with:
+        sarif_file: 'trivy-results.sarif'
+        
+    - name: Run Hadolint for Dockerfile security
+      uses: hadolint/hadolint-action@v3.1.0
+      with:
+        dockerfile: |
+          ./Dockerfile
+          ./prometheus/Dockerfile
+          ./grafana/Dockerfile
+          ./alertmanager/Dockerfile
+          ./nginx/Dockerfile
+          
+    - name: Check for secrets in code
+      uses: gitleaks/gitleaks-action@v2
+      with:
+        config-path: .gitleaks.toml
+        
+    - name: Docker image security scan
+      run: |
+        docker-compose build
+        for image in $(docker images --format "{{.Repository}}:{{.Tag}}" | grep prometheus-grafana-stack); do
+          trivy image --severity HIGH,CRITICAL $image
+        done
+        
+    - name: Check configuration security
+      run: |
+        # Check for hardcoded secrets
+        if grep -r "password\|secret\|key" --include="*.yml" --include="*.yaml" --include="*.json" . | grep -v ".env.example" | grep -v "node_modules"; then
+          echo "Potential hardcoded secrets found"
+          exit 1
+        fi
+        
+  dependency-check:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+      
+    - name: Check for vulnerable dependencies
+      uses: dependency-review-action@v3
+      
+    - name: Snyk security scan
+      uses: snyk/actions/node@master
+      env:
+        SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      with:
+        args: --severity-threshold=high

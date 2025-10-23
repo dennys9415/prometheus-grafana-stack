@@ -1,0 +1,45 @@
+# Docker
+docker-compose.override.yml
+.env
+!.env.example
+
+# Data volumes
+**/data/
+**/storage/
+**/*.db
+
+# Logs
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# Backup files
+backup/
+*.tar.gz
+*.zip
+
+# SSL certificates
+*.pem
+*.key
+*.crt
+
+# Grafana
+grafana/plugins/
+grafana/data/
+
+# Prometheus
+prometheus/data/

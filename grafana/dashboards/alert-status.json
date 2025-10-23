@@ -1,0 +1,69 @@
+{
+  "dashboard": {
+    "id": null,
+    "title": "Alert Status",
+    "tags": ["alerts", "monitoring"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Firing Alerts",
+        "type": "alertlist",
+        "targets": [
+          {
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "show": "current",
+          "limit": 50,
+          "stateFilter": ["alerting", "pending"],
+          "dashboardFilter": "",
+          "folderFilter": "",
+          "nameFilter": ""
+        }
+      },
+      {
+        "id": 2,
+        "title": "Alert History",
+        "type": "history",
+        "targets": [
+          {
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "title": "Alerts by Severity",
+        "type": "bargauge",
+        "targets": [
+          {
+            "expr": "count by (severity) (ALERTS{alertstate=\"firing\"})",
+            "legendFormat": "{{severity}}",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "steps": [
+                {"color": "green", "value": null},
+                {"color": "yellow", "value": 1},
+                {"color": "red", "value": 5}
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "refresh": "10s"
+  }
+}

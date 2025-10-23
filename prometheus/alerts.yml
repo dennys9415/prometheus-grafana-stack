@@ -1,0 +1,117 @@
+groups:
+  - name: host.alerts
+    rules:
+      - alert: HostHighCpuUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: "CPU usage is above 80% for more than 5 minutes. Current value: {{ $value }}%"
+          runbook_url: "https://github.com/your-org/prometheus-grafana-stack/docs/runbooks/high-cpu.md"
+
+      - alert: HostHighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "High memory usage on {{ $labels.instance }}"
+          description: "Memory usage is above 85% for more than 5 minutes. Current value: {{ $value }}%"
+
+      - alert: HostDiskSpaceRunningLow
+        expr: (1 - (node_filesystem_avail_bytes{fstype!="tmpfs"} / node_filesystem_size_bytes)) * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "Low disk space on {{ $labels.instance }}"
+          description: "Disk usage on {{ $labels.mountpoint }} is above 80%. Current value: {{ $value }}%"
+
+      - alert: HostDiskWillFillIn4Hours
+        expr: predict_linear(node_filesystem_free_bytes{fstype!="tmpfs"}[1h], 4 * 3600) < 0
+        for: 5m
+        labels:
+          severity: critical
+          team: infrastructure
+        annotations:
+          summary: "Disk will fill in 4 hours on {{ $labels.instance }}"
+          description: "Based on current growth rate, disk will be full in 4 hours"
+
+      - alert: HostOutOfMemory
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100 < 5
+        for: 2m
+        labels:
+          severity: critical
+          team: infrastructure
+        annotations:
+          summary: "Host out of memory on {{ $labels.instance }}"
+          description: "Available memory is below 5%. Current value: {{ $value }}%"
+
+      - alert: HostNetworkInterfaceErrors
+        expr: rate(node_network_receive_errs_total[2m]) + rate(node_network_transmit_errs_total[2m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "Network interface errors on {{ $labels.instance }}"
+          description: "Network interface {{ $labels.device }} has errors"
+
+  - name: service.alerts
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: infrastructure
+        annotations:
+          summary: "Service {{ $labels.job }} down on {{ $labels.instance }}"
+          description: "Service has been down for more than 1 minute"
+
+      - alert: PrometheusNotConnectedToAlertmanager
+        expr: prometheus_notifications_alertmanagers_discovered < 1
+        for: 1m
+        labels:
+          severity: critical
+          team: monitoring
+        annotations:
+          summary: "Prometheus cannot connect to Alertmanager"
+          description: "Prometheus has no connected Alertmanagers"
+
+      - alert: PrometheusConfigReloadFailed
+        expr: prometheus_config_last_reload_successful == 0
+        for: 2m
+        labels:
+          severity: warning
+          team: monitoring
+        annotations:
+          summary: "Prometheus configuration reload failed"
+          description: "Last configuration reload failed"
+
+  - name: docker.alerts
+    rules:
+      - alert: DockerContainerRestarted
+        expr: time() - container_start_time_seconds > 60 and changes(container_start_time_seconds[5m]) > 2
+        for: 2m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "Docker container frequently restarting - {{ $labels.name }}"
+          description: "Container {{ $labels.name }} has restarted more than twice in 5 minutes"
+
+      - alert: DockerContainerCpuUsage
+        expr: (sum(rate(container_cpu_usage_seconds_total[5m])) by (name) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "High CPU usage in container {{ $labels.name }}"
+          description: "CPU usage is above 80% for 5 minutes. Current value: {{ $value }}%"

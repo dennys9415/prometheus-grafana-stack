@@ -1,0 +1,18 @@
+groups:
+  - name: node.rules
+    interval: 30s
+    rules:
+      - record: instance:node_cpu:rate:sum
+        expr: sum(rate(node_cpu_seconds_total[5m])) by (instance, mode)
+
+      - record: instance:node_memory_usage:percentage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100
+
+      - record: instance:node_filesystem_usage:percentage
+        expr: (1 - (node_filesystem_avail_bytes / node_filesystem_size_bytes)) * 100
+
+      - record: instance:node_network_receive_bytes:rate:sum
+        expr: sum(rate(node_network_receive_bytes_total[5m])) by (instance)
+
+      - record: instance:node_network_transmit_bytes:rate:sum
+        expr: sum(rate(node_network_transmit_bytes_total[5m])) by (instance)

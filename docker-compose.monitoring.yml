@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # Monitoring for the monitoring stack itself
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: uptime-kuma
+    restart: unless-stopped
+    volumes:
+      - uptime_kuma_data:/app/data
+    ports:
+      - "3001:3001"
+    networks:
+      - monitoring
+
+  # Health checks for all services
+  health-checker:
+    image: alpine:latest
+    container_name: health-checker
+    restart: unless-stopped
+    volumes:
+      - ./scripts/health-check.sh:/health-check.sh
+    command: ["sh", "-c", "chmod +x /health-check.sh && while true; do /health-check.sh; sleep 60; done"]
+    networks:
+      - monitoring
+    depends_on:
+      - prometheus
+      - grafana
+      - alertmanager
+
+  # Log aggregation (optional)
+  loki:
+    image: grafana/loki:latest
+    container_name: loki
+    restart: unless-stopped
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - monitoring
+
+  promtail:
+    image: grafana/promtail:latest
+    container_name: promtail
+    restart: unless-stopped
+    volumes:
+      - /var/log:/var/log:ro
+      - ./promtail-config.yml:/etc/promtail/config.yml
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - monitoring
+    depends_on:
+      - loki
+
+volumes:
+  uptime_kuma_data:
+
+networks:
+  monitoring:
+    external: true
+    name: prometheus-grafana-stack_monitoring
